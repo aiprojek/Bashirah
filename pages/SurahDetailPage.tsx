@@ -21,7 +21,7 @@ import * as DB from '../services/db';
 import { getSurahDetail, getSurahStartPage, getSurahInfo, getAllSurahs, showToast, getPageForVerse, getPageStartLocal } from '../services/quranService';
 import * as StorageService from '../services/storageService';
 import { Surah, SurahDetail, Word, MemorizationLevel, SurahInfo, Verse } from '../types';
-import { BookOpen, ChevronRight, ScrollText, Eye, EyeOff, BrainCircuit, ChevronDown, Type, Info, ChevronLeft, Compass, X, MoreVertical, Palette } from 'lucide-react';
+import { BookOpen, ChevronRight, ScrollText, Eye, EyeOff, BrainCircuit, ChevronDown, Type, Info, ChevronLeft, Compass, X, MoreVertical, Palette, ArrowUp } from 'lucide-react';
 import { useAudio } from '../contexts/AudioContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { ArabicFontId, DEFAULT_ARABIC_FONT_ID, getArabicFontOption } from '../constants/quranFonts';
@@ -101,7 +101,8 @@ const SurahDetailPage: React.FC<DetailPageProps> = ({
     stop, 
     repeatSettings, 
     setRepeatSettings,
-    selectSurah
+    selectSurah,
+    currentSurah
   } = useAudio();
 
   useEffect(() => {
@@ -945,35 +946,46 @@ const SurahDetailPage: React.FC<DetailPageProps> = ({
           />
       </div>
 
-      <BackToTopFAB show={showBackToTop} onClick={handleScrollToTop} />
+      <div className="hidden sm:block">
+        <BackToTopFAB show={showBackToTop} onClick={handleScrollToTop} />
+      </div>
 
-      <div className={`sm:hidden fixed bottom-4 left-4 right-4 z-20 transition-all duration-300 ${mobileNavVisible ? 'translate-y-0 opacity-100' : 'translate-y-[150%] opacity-0 pointer-events-none'}`}>
+      <div className={`sm:hidden fixed ${currentSurah !== null ? 'bottom-24' : 'bottom-4'} left-4 right-4 z-20 transition-all duration-300 ${mobileNavVisible ? 'translate-y-0 opacity-100' : 'translate-y-[150%] opacity-0 pointer-events-none'}`}>
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 rounded-2xl border border-stone-200/80 dark:border-slate-700 bg-white/95 dark:bg-slate-800/95 px-2 py-2 shadow-[0_-8px_24px_rgba(15,23,42,0.12)] backdrop-blur-md">
           {/* RTL: Next Surah (higher ID) on LEFT */}
           {nextSurah ? (
             <button
               onClick={() => handleNavigateSurah(nextSurah.id)}
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2 py-2 text-left text-stone-600 dark:text-gray-300 transition-colors hover:bg-stone-50 dark:hover:bg-slate-700 hover:text-quran-dark dark:hover:text-quran-gold"
+              className="flex min-w-0 flex-1 items-center gap-1.5 rounded-xl px-2 py-2 text-left text-stone-600 dark:text-gray-300 transition-colors hover:bg-stone-50 dark:hover:bg-slate-700 hover:text-quran-dark dark:hover:text-quran-gold"
               title={`${t('next_surah')}: ${nextSurah.transliteration}`}
             >
               <ChevronLeft className="h-4 w-4 flex-shrink-0" />
               <div className="min-w-0">
-                <div className="truncate text-sm font-bold">{nextSurah.transliteration}</div>
+                <div className="truncate text-xs sm:text-sm font-bold">{nextSurah.transliteration}</div>
               </div>
             </button>
           ) : (
             <div className="flex-1" />
           )}
 
+          {/* Back to Top button in center */}
+          <button
+            onClick={handleScrollToTop}
+            className="flex items-center justify-center p-2 rounded-xl bg-stone-100 dark:bg-slate-700 text-quran-dark dark:text-quran-gold hover:bg-stone-200 dark:hover:bg-slate-600 transition-colors shrink-0 shadow-sm cursor-pointer"
+            title={language === 'en' ? 'Back to top' : 'Kembali ke atas'}
+          >
+            <ArrowUp className="h-4 w-4" />
+          </button>
+
           {/* RTL: Previous Surah (lower ID) on RIGHT */}
           {prevSurah ? (
             <button
               onClick={() => handleNavigateSurah(prevSurah.id)}
-              className="flex min-w-0 flex-1 items-center justify-end gap-2 rounded-xl px-2 py-2 text-right text-stone-600 dark:text-gray-300 transition-colors hover:bg-stone-50 dark:hover:bg-slate-700 hover:text-quran-dark dark:hover:text-quran-gold"
+              className="flex min-w-0 flex-1 items-center justify-end gap-1.5 rounded-xl px-2 py-2 text-right text-stone-600 dark:text-gray-300 transition-colors hover:bg-stone-50 dark:hover:bg-slate-700 hover:text-quran-dark dark:hover:text-quran-gold"
               title={`${t('prev_surah')}: ${prevSurah.transliteration}`}
             >
-              <div className="min-w-0">
-                <div className="truncate text-sm font-bold">{prevSurah.transliteration}</div>
+              <div className="min-w-0 text-right">
+                <div className="truncate text-xs sm:text-sm font-bold">{prevSurah.transliteration}</div>
               </div>
               <ChevronRight className="h-4 w-4 flex-shrink-0" />
             </button>
