@@ -10,7 +10,7 @@ import {
 import Logo from '../components/Logo';
 import { useLanguage } from '../contexts/LanguageContext';
 
-import { showToast, getAppVersion } from '../services/quranService';
+import { showToast, getAppVersion, getDevicePlatformInfo } from '../services/quranService';
 
 const AboutPage: React.FC = () => {
     const { t, language } = useLanguage();
@@ -42,7 +42,7 @@ const AboutPage: React.FC = () => {
                 action: 'feedback',
                 category: category,
                 device_id: deviceId,
-                device_type: navigator.userAgent,
+                device_type: getDevicePlatformInfo(),
                 message: `[${subject}] ${message}`,
                 contact: contact,
                 app_version: appVersion

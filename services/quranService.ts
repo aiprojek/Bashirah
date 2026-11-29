@@ -28,6 +28,31 @@ export const getAppVersion = (): string => {
     return `${yyyy}${mm}${dd}`;
 };
 
+export const getDevicePlatformInfo = (): string => {
+    const ua = navigator.userAgent;
+    let platform = 'Web Browser';
+    
+    const win = window as any;
+    if (win.Capacitor && win.Capacitor.isNativePlatform()) {
+        const platformName = win.Capacitor.getPlatform();
+        platform = platformName === 'android' ? 'Android App (APK)' : 'iOS App';
+    } else if (ua.includes('Electron')) {
+        platform = 'Desktop App (Electron)';
+    } else if (win.__TAURI__) {
+        platform = 'Desktop App (Tauri)';
+    } else if (window.matchMedia('(display-mode: standalone)').matches || win.navigator.standalone) {
+        platform = 'PWA (Standalone)';
+    } else {
+        if (/android/i.test(ua)) platform = 'Android Browser';
+        else if (/iphone|ipad|ipod/i.test(ua)) platform = 'iOS Browser';
+        else if (/windows/i.test(ua)) platform = 'Windows Browser';
+        else if (/macintosh|mac os x/i.test(ua)) platform = 'macOS Browser';
+        else if (/linux/i.test(ua)) platform = 'Linux Browser';
+    }
+
+    return `${platform} · ${ua}`;
+};
+
 
 // --- JUZ & SAJDAH DATA MAPPING ---
 
