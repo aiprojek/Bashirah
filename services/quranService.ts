@@ -17,6 +17,18 @@ export const showToast = (message: string, type: 'success' | 'error' | 'info' | 
     }));
 };
 
+export const getAppVersion = (): string => {
+    if (import.meta.env.VITE_APP_VERSION && import.meta.env.VITE_APP_VERSION !== '1.1.0') {
+        return import.meta.env.VITE_APP_VERSION;
+    }
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    return `${yyyy}${mm}${dd}`;
+};
+
+
 // --- JUZ & SAJDAH DATA MAPPING ---
 
 export const JUZ_START_MAPPING = [

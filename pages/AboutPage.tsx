@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { 
     Info, List, Mail, Coffee, Github, Send, 
@@ -11,7 +10,7 @@ import {
 import Logo from '../components/Logo';
 import { useLanguage } from '../contexts/LanguageContext';
 
-import { showToast } from '../services/quranService';
+import { showToast, getAppVersion } from '../services/quranService';
 
 const AboutPage: React.FC = () => {
     const { t, language } = useLanguage();
@@ -21,6 +20,7 @@ const AboutPage: React.FC = () => {
     const [category, setCategory] = useState<'bug' | 'suggestion' | 'other'>('suggestion');
     const [subject, setSubject] = useState('');
     const [message, setMessage] = useState('');
+    const [contact, setContact] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const handleSendMail = async (e: React.FormEvent) => {
@@ -36,13 +36,16 @@ const AboutPage: React.FC = () => {
                 localStorage.setItem('bashirah_device_id', deviceId);
             }
 
+            const appVersion = getAppVersion();
+
             const payload = {
                 action: 'feedback',
                 category: category,
                 device_id: deviceId,
                 device_type: navigator.userAgent,
                 message: `[${subject}] ${message}`,
-                app_version: '1.1.0'
+                contact: contact,
+                app_version: appVersion
             };
 
             const endpoint = localStorage.getItem('bashirah_cf_endpoint') || '/api/register';
@@ -58,7 +61,7 @@ const AboutPage: React.FC = () => {
 
             // Also support mailto fallback if user prefers or if endpoint is empty
             const email = "aiprojek01@gmail.com";
-            const mailtoLink = `mailto:${email}?subject=[${category.toUpperCase()}] ${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
+            const mailtoLink = `mailto:${email}?subject=[${category.toUpperCase()}] ${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}%0A%0AContact:%20${encodeURIComponent(contact)}`;
             
             showToast(
                 language === 'en' 
@@ -70,6 +73,7 @@ const AboutPage: React.FC = () => {
             // Clear form
             setSubject('');
             setMessage('');
+            setContact('');
 
             setTimeout(() => {
                 window.location.href = mailtoLink;
@@ -178,7 +182,7 @@ const AboutPage: React.FC = () => {
                             <p className="text-sm font-serif italic text-gray-500 dark:text-gray-400 mb-4">{t('app_subtitle')}</p>
 
                             <div className="bg-stone-50 dark:bg-slate-700 px-3 py-1 rounded-full text-[10px] text-gray-500 dark:text-gray-300 font-mono mb-6 border border-stone-200 dark:border-slate-600">
-                                {t('version')} {import.meta.env.VITE_APP_VERSION}
+                                {t('version')} {getAppVersion()}
                             </div>
 
                             <p className="text-gray-600 dark:text-gray-300 max-w-lg mx-auto leading-relaxed mb-10 font-serif italic text-center text-sm md:text-base">
@@ -370,26 +374,15 @@ const AboutPage: React.FC = () => {
                                         <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5">
                                             {language === 'en' ? 'Category' : 'Kategori Pesan'}
                                         </label>
-                                        <div className="grid grid-cols-3 gap-2">
-                                            {[
-                                                { id: 'suggestion', label: language === 'en' ? '💡 Suggestion' : '💡 Saran Fitur' },
-                                                { id: 'bug', label: language === 'en' ? '🐛 Bug / Error' : '🐛 Laporkan Bug' },
-                                                { id: 'other', label: language === 'en' ? '💬 Other' : '💬 Lainnya' },
-                                            ].map((cat) => (
-                                                <button
-                                                    key={cat.id}
-                                                    type="button"
-                                                    onClick={() => setCategory(cat.id as any)}
-                                                    className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                                                        category === cat.id
-                                                            ? 'bg-quran-dark dark:bg-quran-gold text-white dark:text-quran-dark border-quran-dark dark:border-quran-gold shadow-xs'
-                                                            : 'bg-white dark:bg-slate-700 text-gray-600 dark:text-gray-300 border-stone-200 dark:border-slate-600 hover:bg-stone-50 dark:hover:bg-slate-650'
-                                                    }`}
-                                                >
-                                                    {cat.label}
-                                                </button>
-                                            ))}
-                                        </div>
+                                        <select
+                                            value={category}
+                                            onChange={(e) => setCategory(e.target.value as any)}
+                                            className="w-full px-4 py-3 rounded-xl border border-stone-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-gray-800 dark:text-white focus:ring-2 focus:ring-quran-gold/50 focus:border-quran-gold outline-none transition-all text-sm cursor-pointer"
+                                        >
+                                            <option value="suggestion">💡 {language === 'en' ? 'Feature Suggestion' : 'Saran Fitur'}</option>
+                                            <option value="bug">🐛 {language === 'en' ? 'Bug / Error Report' : 'Laporkan Bug / Error'}</option>
+                                            <option value="other">💬 {language === 'en' ? 'Other Inquiry' : 'Lainnya'}</option>
+                                        </select>
                                     </div>
 
                                     <div>
@@ -403,6 +396,20 @@ const AboutPage: React.FC = () => {
                                             required
                                         />
                                     </div>
+
+                                    <div>
+                                        <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1">
+                                            {language === 'en' ? 'Contact / Email (Optional)' : 'Kontak / Email (Opsional)'}
+                                        </label>
+                                        <input 
+                                            type="text" 
+                                            className="w-full px-4 py-3 rounded-xl border border-stone-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-gray-800 dark:text-white focus:ring-2 focus:ring-quran-gold/50 focus:border-quran-gold outline-none transition-all text-sm"
+                                            placeholder={language === 'en' ? 'e.g. email@example.com or WhatsApp' : 'cth: email@example.com atau No. WhatsApp'}
+                                            value={contact}
+                                            onChange={(e) => setContact(e.target.value)}
+                                        />
+                                    </div>
+
                                     <div>
                                         <div className="flex items-center justify-between mb-1">
                                             <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase">{t('about_form_message')}</label>

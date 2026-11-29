@@ -4,7 +4,7 @@ import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import AudioPlayer from './components/AudioPlayer';
 import AudioDownloadModal from './components/AudioDownloadModal';
-import { getAvailableEditions, showToast } from './services/quranService';
+import { getAvailableEditions, showToast, getAppVersion } from './services/quranService';
 import { TranslationOption, DEFAULT_EDITIONS } from './types';
 import { AudioProvider, useAudio } from './contexts/AudioContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
@@ -137,7 +137,7 @@ const AppContent: React.FC = () => {
             action: 'ping',
             device_id: deviceId,
             device_type: navigator.userAgent,
-            app_version: '1.1.0',
+            app_version: getAppVersion(),
             local_date: todayStr
           };
 
