@@ -1,0 +1,7 @@
+name = "bashirah-telemetry-proxy"
+main = "telemetry-worker.js"
+compatibility_date = "2024-01-01"
+
+[vars]
+REQUIRE_WORKER_SECRET = "true"
+ALLOWED_ORIGINS = "https://yourdomain.com"

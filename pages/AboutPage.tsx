@@ -11,19 +11,76 @@ import {
 import Logo from '../components/Logo';
 import { useLanguage } from '../contexts/LanguageContext';
 
+import { showToast } from '../services/quranService';
+
 const AboutPage: React.FC = () => {
     const { t, language } = useLanguage();
     const [activeTab, setActiveTab] = useState<'about' | 'features' | 'contact'>('about');
 
     // Contact Form State
+    const [category, setCategory] = useState<'bug' | 'suggestion' | 'other'>('suggestion');
     const [subject, setSubject] = useState('');
     const [message, setMessage] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const handleSendMail = (e: React.FormEvent) => {
+    const handleSendMail = async (e: React.FormEvent) => {
         e.preventDefault();
-        const email = "aiprojek01@gmail.com";
-        const mailtoLink = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
-        window.location.href = mailtoLink;
+        if (!subject.trim() || !message.trim()) return;
+
+        setIsSubmitting(true);
+        try {
+            // Get or create unique deviceId
+            let deviceId = localStorage.getItem('bashirah_device_id');
+            if (!deviceId) {
+                deviceId = 'dev_' + Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
+                localStorage.setItem('bashirah_device_id', deviceId);
+            }
+
+            const payload = {
+                action: 'feedback',
+                category: category,
+                device_id: deviceId,
+                device_type: navigator.userAgent,
+                message: `[${subject}] ${message}`,
+                app_version: '1.1.0'
+            };
+
+            const endpoint = localStorage.getItem('bashirah_cf_endpoint') || '/api/register';
+            const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!res.ok) {
+                throw new Error('Failed to submit feedback');
+            }
+
+            // Also support mailto fallback if user prefers or if endpoint is empty
+            const email = "aiprojek01@gmail.com";
+            const mailtoLink = `mailto:${email}?subject=[${category.toUpperCase()}] ${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
+            
+            showToast(
+                language === 'en' 
+                    ? 'Feedback prepared! Opening email client...' 
+                    : 'Saran/Laporan berhasil dicatat! Membuka aplikasi email...',
+                'success'
+            );
+
+            // Clear form
+            setSubject('');
+            setMessage('');
+
+            setTimeout(() => {
+                window.location.href = mailtoLink;
+            }, 1000);
+
+        } catch (err) {
+            console.error(err);
+            showToast(language === 'en' ? 'Failed to submit feedback.' : 'Gagal mengirim saran.', 'error');
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     const tabs = [
@@ -304,16 +361,42 @@ const AboutPage: React.FC = () => {
                         <div className="p-6 sm:p-10 flex flex-col items-center">
                             <div className="max-w-lg w-full">
                                 <h3 className="text-xl font-bold text-quran-dark dark:text-white font-serif mb-2 text-center">{t('about_contact_title')}</h3>
-                                <p className="text-gray-500 dark:text-gray-400 text-sm text-center mb-8">
+                                <p className="text-gray-500 dark:text-gray-400 text-sm text-center mb-6">
                                     {t('about_contact_desc')}
                                 </p>
 
                                 <form onSubmit={handleSendMail} className="space-y-4">
                                     <div>
+                                        <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5">
+                                            {language === 'en' ? 'Category' : 'Kategori Pesan'}
+                                        </label>
+                                        <div className="grid grid-cols-3 gap-2">
+                                            {[
+                                                { id: 'suggestion', label: language === 'en' ? '💡 Suggestion' : '💡 Saran Fitur' },
+                                                { id: 'bug', label: language === 'en' ? '🐛 Bug / Error' : '🐛 Laporkan Bug' },
+                                                { id: 'other', label: language === 'en' ? '💬 Other' : '💬 Lainnya' },
+                                            ].map((cat) => (
+                                                <button
+                                                    key={cat.id}
+                                                    type="button"
+                                                    onClick={() => setCategory(cat.id as any)}
+                                                    className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                                                        category === cat.id
+                                                            ? 'bg-quran-dark dark:bg-quran-gold text-white dark:text-quran-dark border-quran-dark dark:border-quran-gold shadow-xs'
+                                                            : 'bg-white dark:bg-slate-700 text-gray-600 dark:text-gray-300 border-stone-200 dark:border-slate-600 hover:bg-stone-50 dark:hover:bg-slate-650'
+                                                    }`}
+                                                >
+                                                    {cat.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div>
                                         <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1">{t('about_form_subject')}</label>
                                         <input 
                                             type="text" 
-                                            className="w-full px-4 py-3 rounded-xl border border-stone-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-gray-800 dark:text-white focus:ring-2 focus:ring-quran-gold/50 focus:border-quran-gold outline-none transition-all"
+                                            className="w-full px-4 py-3 rounded-xl border border-stone-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-gray-800 dark:text-white focus:ring-2 focus:ring-quran-gold/50 focus:border-quran-gold outline-none transition-all text-sm"
                                             placeholder={t('about_form_placeholder_subject')}
                                             value={subject}
                                             onChange={(e) => setSubject(e.target.value)}
@@ -321,21 +404,32 @@ const AboutPage: React.FC = () => {
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1">{t('about_form_message')}</label>
+                                        <div className="flex items-center justify-between mb-1">
+                                            <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase">{t('about_form_message')}</label>
+                                            <span className={`text-[10px] font-mono ${message.length > 1500 ? 'text-rose-500 font-bold' : 'text-gray-400'}`}>
+                                                {message.length}/1500 {language === 'en' ? 'chars' : 'karakter'}
+                                            </span>
+                                        </div>
                                         <textarea 
-                                            className="w-full px-4 py-3 rounded-xl border border-stone-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-gray-800 dark:text-white focus:ring-2 focus:ring-quran-gold/50 focus:border-quran-gold outline-none transition-all min-h-[150px] resize-none"
+                                            className="w-full px-4 py-3 rounded-xl border border-stone-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-gray-800 dark:text-white focus:ring-2 focus:ring-quran-gold/50 focus:border-quran-gold outline-none transition-all min-h-[150px] resize-none text-sm"
                                             placeholder={t('about_form_placeholder_message')}
                                             value={message}
+                                            maxLength={1500}
                                             onChange={(e) => setMessage(e.target.value)}
                                             required
                                         ></textarea>
                                     </div>
                                     <button 
                                         type="submit"
-                                        className="w-full py-3.5 bg-quran-dark dark:bg-quran-gold text-white dark:text-quran-dark rounded-xl font-bold hover:bg-quran-dark/90 dark:hover:bg-quran-gold/90 transition-all flex items-center justify-center gap-2 shadow-lg active:scale-95 transform"
+                                        disabled={isSubmitting}
+                                        className="w-full py-3.5 bg-quran-dark dark:bg-quran-gold text-white dark:text-quran-dark rounded-xl font-bold hover:bg-quran-dark/90 dark:hover:bg-quran-gold/90 transition-all flex items-center justify-center gap-2 shadow-lg active:scale-95 transform disabled:opacity-50 cursor-pointer"
                                     >
-                                        <Send className="w-4 h-4" />
-                                        {t('about_btn_email')}
+                                        {isSubmitting ? (
+                                            <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                        ) : (
+                                            <Send className="w-4 h-4" />
+                                        )}
+                                        <span>{language === 'en' ? 'Submit Feedback' : 'Kirim Saran & Laporan Bug'}</span>
                                     </button>
                                 </form>
                                 

@@ -118,6 +118,47 @@ const AppContent: React.FC = () => {
     };
   }, [isSidebarOpen, location.pathname, navigate]);
 
+  // Lightweight Session Startup Ping (once per day) via Cloudflare Pages / Worker proxy
+  useEffect(() => {
+    let deviceId = localStorage.getItem('bashirah_device_id');
+    if (!deviceId) {
+      deviceId = 'dev_' + Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
+      localStorage.setItem('bashirah_device_id', deviceId);
+    }
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const lastPingDate = localStorage.getItem('bashirah_telemetry_last_ping_date');
+
+    if (lastPingDate !== todayStr) {
+      const sendPing = async () => {
+        const endpoint = localStorage.getItem('bashirah_cf_endpoint') || '/api/register';
+        try {
+          const payload = {
+            action: 'ping',
+            device_id: deviceId,
+            device_type: navigator.userAgent,
+            app_version: '1.1.0',
+            local_date: todayStr
+          };
+
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (res.ok) {
+            localStorage.setItem('bashirah_telemetry_last_ping_date', todayStr);
+          }
+        } catch (err) {
+          // Silent catch for telemetry
+        }
+      };
+
+      setTimeout(sendPing, 3000);
+    }
+  }, []);
+
   if (isMigrating || isThemeLoading || isLangLoading || !isAudioInitialized) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900">
