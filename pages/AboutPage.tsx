@@ -10,7 +10,8 @@ import {
 import Logo from '../components/Logo';
 import { useLanguage } from '../contexts/LanguageContext';
 
-import { showToast, getAppVersion, getDevicePlatformInfo } from '../services/quranService';
+import { showToast, getAppVersion } from '../services/quranService';
+import { submitFeedback } from '../services/telemetryService';
 
 const AboutPage: React.FC = () => {
     const { t, language } = useLanguage();
@@ -22,65 +23,55 @@ const AboutPage: React.FC = () => {
     const [message, setMessage] = useState('');
     const [contact, setContact] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState<string | null>(null);
+
+    const buildMailtoLink = () => {
+        const email = "aiprojek01@gmail.com";
+        const bodyText = contact.trim()
+            ? `${message}\n\nContact: ${contact}`
+            : message;
+        return `mailto:${email}?subject=[${category.toUpperCase()}] ${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
+    };
 
     const handleSendMail = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!subject.trim() || !message.trim()) return;
 
         setIsSubmitting(true);
+        setSubmitError(null);
         try {
-            // Get or create unique deviceId
-            let deviceId = localStorage.getItem('bashirah_device_id');
-            if (!deviceId) {
-                deviceId = 'dev_' + Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
-                localStorage.setItem('bashirah_device_id', deviceId);
-            }
-
-            const appVersion = getAppVersion();
-
-            const payload = {
-                action: 'feedback',
-                category: category,
-                device_id: deviceId,
-                device_type: getDevicePlatformInfo(),
-                message: `[${subject}] ${message}`,
-                contact: contact,
-                app_version: appVersion
-            };
-
-            const endpoint = localStorage.getItem('bashirah_cf_endpoint') || '/api/register';
-            const res = await fetch(endpoint, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
+            const result = await submitFeedback({
+                category,
+                subject,
+                message,
+                contact
             });
 
-            if (!res.ok) {
-                throw new Error('Failed to submit feedback');
+            if (!result.ok) {
+                const reason = result.message || 'unknown_error';
+                setSubmitError(reason);
+                showToast(
+                    language === 'en'
+                        ? `Failed to send feedback (${reason}).`
+                        : `Gagal mengirim pesan (${reason}).`,
+                    'error'
+                );
+                return;
             }
 
-            // Also support mailto fallback if user prefers or if endpoint is empty
-            const email = "aiprojek01@gmail.com";
-            const mailtoLink = `mailto:${email}?subject=[${category.toUpperCase()}] ${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}%0A%0AContact:%20${encodeURIComponent(contact)}`;
-            
             showToast(
-                language === 'en' 
-                    ? 'Feedback prepared! Opening email client...' 
-                    : 'Saran/Laporan berhasil dicatat! Membuka aplikasi email...',
+                language === 'en'
+                    ? 'Thank you! Your feedback has been received.'
+                    : 'Terima kasih! Saran/laporan Anda berhasil terkirim.',
                 'success'
             );
 
-            // Clear form
             setSubject('');
             setMessage('');
             setContact('');
-
-            setTimeout(() => {
-                window.location.href = mailtoLink;
-            }, 1000);
-
-        } catch (err) {
-            console.error(err);
+        } catch (err: any) {
+            const reason = err?.message || 'network_error';
+            setSubmitError(reason);
             showToast(language === 'en' ? 'Failed to submit feedback.' : 'Gagal mengirim saran.', 'error');
         } finally {
             setIsSubmitting(false);
@@ -439,12 +430,37 @@ const AboutPage: React.FC = () => {
                                         <span>{language === 'en' ? 'Submit Feedback' : 'Kirim Saran & Laporan Bug'}</span>
                                     </button>
                                 </form>
+
+                                {submitError && (
+                                    <div className="mt-4 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 p-3.5 text-xs text-rose-700 dark:text-rose-300 space-y-2">
+                                        <p className="font-bold">
+                                            {language === 'en'
+                                                ? `Unable to send directly to server (${submitError}).`
+                                                : `Gagal mengirim ke server (${submitError}).`}
+                                        </p>
+                                        <p className="text-rose-600/90 dark:text-rose-300/80">
+                                            {language === 'en'
+                                                ? 'Check your internet connection or send your message manually via email:'
+                                                : 'Pastikan koneksi internet aktif, atau kirim secara manual melalui email:'}
+                                        </p>
+                                        <a
+                                            href={buildMailtoLink()}
+                                            className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 font-bold text-white hover:bg-rose-700 transition-colors"
+                                        >
+                                            <Mail className="w-3.5 h-3.5" />
+                                            {language === 'en' ? 'Open Email Client' : 'Buka Aplikasi Email'}
+                                        </a>
+                                    </div>
+                                )}
                                 
                                 <div className="mt-8 pt-8 border-t border-stone-100 dark:border-slate-700 text-center">
                                     <p className="text-xs text-gray-400 mb-2">{t('about_or_manual')}</p>
-                                    <div className="flex items-center justify-center gap-2 text-sm font-bold text-quran-dark dark:text-gray-200 bg-stone-50 dark:bg-slate-700 py-2 rounded-lg select-all">
+                                    <a
+                                        href="mailto:aiprojek01@gmail.com"
+                                        className="flex items-center justify-center gap-2 text-sm font-bold text-quran-dark dark:text-gray-200 bg-stone-50 dark:bg-slate-700 py-2 rounded-lg hover:bg-stone-100 dark:hover:bg-slate-600 transition-colors select-all"
+                                    >
                                         <Mail className="w-4 h-4" /> aiprojek01@gmail.com
-                                    </div>
+                                    </a>
                                 </div>
                             </div>
                         </div>

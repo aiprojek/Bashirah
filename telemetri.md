@@ -306,12 +306,27 @@ function doPost(e) {
 
 ---
 
-### Tahap 3 — Hubungkan ke Cloudflare Pages
+### Tahap 3 — Hubungkan ke Cloudflare Pages (untuk Web/PWA)
 1. Buka **Cloudflare Pages → Project Anda → Settings → Environment variables** pada **Production**.
 2. Tambahkan variabel terenkripsi (*Encrypt*):
    - **`TELEMETRY_WORKER_URL`**: URL Worker Anda (`https://...workers.dev`)
    - **`TELEMETRY_WORKER_SECRET`**: String acak #2 (`WORKER_SHARED_SECRET`)
 3. Klik **Retry deployment** pada tab Deployments.
+
+---
+
+### Tahap 4 — Konfigurasi untuk Versi Native (Android APK & Desktop Electron/Tauri)
+Karena aplikasi **Native** (APK Android berjalan di `https://localhost`, Electron di `file://`, dan Tauri di `tauri://localhost`) **tidak berjalan di domain Cloudflare Pages**, pemanggilan relatif `/api/register` akan mengarah ke perangkat lokal pengguna (bukan server Anda).
+
+Agar versi Native tetap memakai jalur aman **2 Lapis (Pages Function → Worker → GAS)** tanpa menyimpan secret di APK/Desktop:
+1. `functions/api/register.js` sudah dilengkapi header **CORS preflight (`OPTIONS`)** yang secara otomatis mengizinkan origin bawaan native (`https://localhost`, `capacitor://localhost`, `tauri://localhost`, `http://tauri.localhost`, `file://`, `null`).
+2. Saat mem-build versi Native melalui **GitHub Actions** (`.github/workflows/build-release.yml`), tambahkan Variable/Secret di repositori GitHub (**Settings → Secrets and variables → Actions**):
+   - **`VITE_TELEMETRY_ENDPOINT`** = `https://domain-pages-anda.com/api/register` *(URL lengkap endpoint Pages Function Anda)*
+3. Jika mem-build secara lokal dari laptop:
+   ```bash
+   VITE_TELEMETRY_ENDPOINT="https://domain-pages-anda.com/api/register" npm run build:android
+   ```
+   *(Dengan cara ini, APK & Desktop mengirim ke `https://domain-pages-anda.com/api/register`, lalu Pages menyuntikkan `X-Worker-Secret` ke Worker, sehingga seluruh secret Worker & GAS tetap 100% tersembunyi.)*
 
 ---
 
@@ -343,3 +358,7 @@ Respons yang sehat:
 | `?deep=1` masih menunjukkan `"via": "gas"` | `TELEMETRY_WORKER_URL` belum diset di Pages Production atau belum *Retry deployment* | Periksa variabel di Pages, lalu klik **Retry deployment**. |
 | `403 unauthorized_worker_caller` | `WORKER_SHARED_SECRET` (Worker) tidak sama dengan `TELEMETRY_WORKER_SECRET` (Pages) | Samakan persis kedua secret tersebut. |
 | `502 unauthorized` | `GAS_SHARED_SECRET` di Worker berbeda dengan *Script Properties* di GAS | Samakan nilai `GAS_SHARED_SECRET`. |
+| `telemetry_endpoint_not_configured` pada APK/Desktop | Versi native di-build tanpa mengisi `VITE_TELEMETRY_ENDPOINT` | Isi `VITE_TELEMETRY_ENDPOINT=https://domain-anda.com/api/register` di GitHub Actions Variables/Secrets atau `.env` sebelum build APK/Desktop. |
+| `502 gas_auth_required_or_html_response` | URL GAS masih `/dev`, atau deployment GAS belum diset *Who has access: Anyone* | Pastikan URL berakhiran `/exec` dan akses diset *Anyone*, lalu deploy versi baru. |
+| `403 origin_not_allowed` | Origin domain frontend belum terdaftar atau fungsi `register.js` belum diperbarui | Pastikan `functions/api/register.js` terbaru sudah ter-deploy di Cloudflare Pages. |
+

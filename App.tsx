@@ -4,7 +4,8 @@ import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import AudioPlayer from './components/AudioPlayer';
 import AudioDownloadModal from './components/AudioDownloadModal';
-import { getAvailableEditions, showToast, getAppVersion, getDevicePlatformInfo } from './services/quranService';
+import { getAvailableEditions, showToast } from './services/quranService';
+import { sendDailyPing } from './services/telemetryService';
 import { TranslationOption, DEFAULT_EDITIONS } from './types';
 import { AudioProvider, useAudio } from './contexts/AudioContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
@@ -118,45 +119,42 @@ const AppContent: React.FC = () => {
     };
   }, [isSidebarOpen, location.pathname, navigate]);
 
-  // Lightweight Session Startup Ping (once per day) via Cloudflare Pages / Worker proxy
+  // Lightweight Daily Active Ping (max 1x/day per device) for Web, PWA, and Native
   useEffect(() => {
-    let deviceId = localStorage.getItem('bashirah_device_id');
-    if (!deviceId) {
-      deviceId = 'dev_' + Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
-      localStorage.setItem('bashirah_device_id', deviceId);
-    }
+    const initialTimer = setTimeout(() => {
+      sendDailyPing().catch(() => {});
+    }, 2500);
 
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const lastPingDate = localStorage.getItem('bashirah_telemetry_last_ping_date');
+    const handleOnline = () => {
+      sendDailyPing().catch(() => {});
+    };
 
-    if (lastPingDate !== todayStr) {
-      const sendPing = async () => {
-        const endpoint = localStorage.getItem('bashirah_cf_endpoint') || '/api/register';
-        try {
-          const payload = {
-            action: 'ping',
-            device_id: deviceId,
-            device_type: getDevicePlatformInfo(),
-            app_version: getAppVersion(),
-            local_date: todayStr
-          };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        sendDailyPing().catch(() => {});
+      }
+    };
 
-          const res = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
+    window.addEventListener('online', handleOnline);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
-          if (res.ok) {
-            localStorage.setItem('bashirah_telemetry_last_ping_date', todayStr);
-          }
-        } catch (err) {
-          // Silent catch for telemetry
+    let appStateListener: any;
+    if (Capacitor.isNativePlatform()) {
+      CapApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) {
+          sendDailyPing().catch(() => {});
         }
-      };
-
-      setTimeout(sendPing, 3000);
+      }).then((listener) => {
+        appStateListener = listener;
+      }).catch(() => {});
     }
+
+    return () => {
+      clearTimeout(initialTimer);
+      window.removeEventListener('online', handleOnline);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (appStateListener) appStateListener.remove();
+    };
   }, []);
 
   if (isMigrating || isThemeLoading || isLangLoading || !isAudioInitialized) {

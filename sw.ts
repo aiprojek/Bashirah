@@ -254,27 +254,32 @@ registerRoute(
 );
 
 // --- NAVIGATION FALLBACK FOR SINGLE PAGE APPLICATION (SPA) ---
-// Route all navigation requests to index.html with cache fallback when offline
+// Route all navigation requests (except /api/*) to index.html with cache fallback when offline
 registerRoute(
-  new NavigationRoute(async (params) => {
-    try {
-      // First try to serve cached index.html
-      const cached = await caches.match('/index.html');
-      if (cached) return cached;
+  new NavigationRoute(
+    async (params) => {
+      try {
+        // First try to serve cached index.html
+        const cached = await caches.match('/index.html');
+        if (cached) return cached;
 
-      // Otherwise attempt network
-      const { event } = (params as unknown) as { event: FetchEvent };
-      return await fetch(event.request);
-    } catch {
-      // Offline fallback: try finding any cached index.html
-      const fallback = await caches.match('/index.html') || await caches.match('index.html');
-      if (fallback) return fallback;
-      return new Response('Offline - Silakan periksa koneksi Anda', {
-        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-        status: 503
-      });
+        // Otherwise attempt network
+        const { event } = (params as unknown) as { event: FetchEvent };
+        return await fetch(event.request);
+      } catch {
+        // Offline fallback: try finding any cached index.html
+        const fallback = await caches.match('/index.html') || await caches.match('index.html');
+        if (fallback) return fallback;
+        return new Response('Offline - Silakan periksa koneksi Anda', {
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          status: 503
+        });
+      }
+    },
+    {
+      denylist: [/^\/api\//]
     }
-  })
+  )
 );
 
 // --- SERVICE WORKER MESSAGING & SELF-HEALING HOOKS ---
