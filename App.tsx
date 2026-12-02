@@ -5,7 +5,7 @@ import Sidebar from './components/Sidebar';
 import AudioPlayer from './components/AudioPlayer';
 import AudioDownloadModal from './components/AudioDownloadModal';
 import { getAvailableEditions, showToast } from './services/quranService';
-import { sendDailyPing } from './services/telemetryService';
+import { sendAppOpenPing } from './services/telemetryService';
 import { TranslationOption, DEFAULT_EDITIONS } from './types';
 import { AudioProvider, useAudio } from './contexts/AudioContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
@@ -119,19 +119,19 @@ const AppContent: React.FC = () => {
     };
   }, [isSidebarOpen, location.pathname, navigate]);
 
-  // Lightweight Daily Active Ping (max 1x/day per device) for Web, PWA, and Native
+  // Lightweight App-Open Active Ping (1x per app launch/session) for Web, PWA, and Native
   useEffect(() => {
     const initialTimer = setTimeout(() => {
-      sendDailyPing().catch(() => {});
+      sendAppOpenPing().catch(() => {});
     }, 2500);
 
     const handleOnline = () => {
-      sendDailyPing().catch(() => {});
+      sendAppOpenPing().catch(() => {});
     };
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        sendDailyPing().catch(() => {});
+        sendAppOpenPing().catch(() => {});
       }
     };
 
@@ -142,7 +142,7 @@ const AppContent: React.FC = () => {
     if (Capacitor.isNativePlatform()) {
       CapApp.addListener('appStateChange', ({ isActive }) => {
         if (isActive) {
-          sendDailyPing().catch(() => {});
+          sendAppOpenPing().catch(() => {});
         }
       }).then((listener) => {
         appStateListener = listener;

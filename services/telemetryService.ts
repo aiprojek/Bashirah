@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { getAppVersion } from './quranService';
 
 const DEVICE_ID_KEY = 'bashirah_device_id';
-const LAST_PING_DATE_KEY = 'bashirah_telemetry_last_ping_date';
+const LEGACY_LAST_PING_DATE_KEY = 'bashirah_telemetry_last_ping_date';
 const CF_ENDPOINT_OVERRIDE_KEY = 'bashirah_cf_endpoint';
 
 export interface FeedbackPayloadInput {
@@ -17,6 +17,7 @@ export interface TelemetryResult {
   status?: string;
   message?: string;
   activeDays?: number;
+  totalPings?: number;
 }
 
 export const getOrCreateDeviceId = (): string => {
@@ -163,24 +164,24 @@ const parseTelemetryResponse = async (res: Response): Promise<TelemetryResult> =
   return {
     ok: true,
     status: 'success',
-    activeDays: typeof json.active_days === 'number' ? json.active_days : undefined
+    activeDays: typeof json.active_days === 'number' ? json.active_days : undefined,
+    totalPings: typeof json.total_pings === 'number' ? json.total_pings : undefined
   };
 };
 
 let pingInFlight = false;
+let hasPingedThisSession = false;
+let lastPingDateInSession: string | null = null;
 
-export const sendDailyPing = async (): Promise<TelemetryResult> => {
+export const sendAppOpenPing = async (): Promise<TelemetryResult> => {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return { ok: false, message: 'offline' };
   }
 
   const todayStr = getLocalDateString();
-  try {
-    if (localStorage.getItem(LAST_PING_DATE_KEY) === todayStr) {
-      return { ok: true, status: 'already_pinged' };
-    }
-  } catch {
-    // continue
+  // Send once per app launch/session (re-ping only if kept open across midnight)
+  if (hasPingedThisSession && lastPingDateInSession === todayStr) {
+    return { ok: true, status: 'already_pinged_this_session' };
   }
 
   const endpoint = getTelemetryEndpoint();
@@ -210,8 +211,10 @@ export const sendDailyPing = async (): Promise<TelemetryResult> => {
 
     const parsed = await parseTelemetryResponse(res);
     if (parsed.ok) {
+      hasPingedThisSession = true;
+      lastPingDateInSession = todayStr;
       try {
-        localStorage.setItem(LAST_PING_DATE_KEY, todayStr);
+        localStorage.removeItem(LEGACY_LAST_PING_DATE_KEY);
       } catch {
         // ignore
       }
@@ -261,8 +264,8 @@ export const submitFeedback = async (input: FeedbackPayloadInput): Promise<Telem
 
     const parsed = await parseTelemetryResponse(res);
     if (parsed.ok) {
-      // Also log daily ping if not logged yet today
-      sendDailyPing().catch(() => {});
+      // Ensure this app open session is also recorded if initial ping had not succeeded yet
+      sendAppOpenPing().catch(() => {});
     }
     return parsed;
   } catch (err: any) {
